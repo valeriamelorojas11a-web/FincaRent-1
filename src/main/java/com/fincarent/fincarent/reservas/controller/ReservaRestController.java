@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/reservas")
@@ -43,6 +44,26 @@ public class ReservaRestController {
             @RequestHeader(value = "X-Rol", required = false) TipoUsuario rolSolicitante
     ) {
         return ResponseEntity.ok(reservaService.obtenerPorId(id, rolSolicitante));
+    }
+
+    @GetMapping("/ventas-propietario")
+    public ResponseEntity<?> listarVentasPropietario(
+            @RequestHeader(value = "X-Rol", required = false) TipoUsuario rolSolicitante
+    ) {
+        if (rolSolicitante != TipoUsuario.PROPIETARIO) {
+            throw new IllegalArgumentException("Acceso denegado: solo el PROPIETARIO puede consultar la tabla de arrendamientos y ventas");
+        }
+        List<Reserva> reservas = reservaService.listarReservas(rolSolicitante);
+        int totalIngresos = reservas.stream()
+                .filter(r -> !"Cancelada".equalsIgnoreCase(r.getEstado()))
+                .mapToInt(Reserva::getPrecio)
+                .sum();
+
+        return ResponseEntity.ok(Map.of(
+                "arrendamientos", reservas,
+                "totalIngresos", totalIngresos,
+                "cantidadReservas", reservas.size()
+        ));
     }
 
     @PostMapping

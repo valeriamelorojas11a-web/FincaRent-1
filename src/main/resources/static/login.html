@@ -4,55 +4,117 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - FincaRent</title>
+    <title>Login y Registro - FincaRent</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    
     <link rel="stylesheet" href="/css/fincarent.css">
 </head>
 
 <body>
 
-    <div id="loginPage">
-        <div class="login-box">
+    <div id="loginPage" class="container py-5">
+        <div class="login-box mx-auto" style="max-width: 420px;">
             <h2 class="text-center mb-4">
                 <i class="bi bi-house-heart-fill"></i>
                 FincaRent
             </h2>
 
-            <form id="formLogin">
-                <input type="text" id="usuario" class="form-control mb-3" placeholder="Usuario o correo" required>
-                <input type="password" id="password" class="form-control mb-3" placeholder="Contraseña" required>
+            <!-- Pestañas Login / Registrarse como Cliente -->
+            <ul class="nav nav-pills nav-justified mb-3" id="authTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tab-login" data-bs-toggle="pill" data-bs-target="#pane-login" type="button" role="tab">
+                        Iniciar Sesión
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-registro" data-bs-toggle="pill" data-bs-target="#pane-registro" type="button" role="tab">
+                        Crear Cuenta (Cliente)
+                    </button>
+                </li>
+            </ul>
 
-                <button type="submit" id="btnLogin" class="btn btn-success w-100">
-                    Iniciar Sesión
-                </button>
-            </form>
+            <div class="tab-content">
+                <!-- LOGIN -->
+                <div class="tab-pane fade show active" id="pane-login" role="tabpanel">
+                    <form id="formLogin">
+                        <input type="text" id="usuario" class="form-control mb-3" placeholder="Usuario o correo" required>
+                        <input type="password" id="password" class="form-control mb-3" placeholder="Contraseña" required>
 
-            <p id="mensaje" class="text-danger mt-3 mb-0 text-center"></p>
+                        <button type="submit" id="btnLogin" class="btn btn-success w-100">
+                            Iniciar Sesión
+                        </button>
+                    </form>
+                    <p id="mensajeLogin" class="text-danger mt-3 mb-0 text-center small"></p>
+                </div>
+
+                <!-- REGISTRO CLIENTE -->
+                <div class="tab-pane fade" id="pane-registro" role="tabpanel">
+                    <form id="formRegistro">
+                        <input type="text" id="regNombre" class="form-control mb-3" placeholder="Nombre completo" required>
+                        <input type="email" id="regEmail" class="form-control mb-3" placeholder="Correo electrónico" required>
+                        <input type="password" id="regPassword" class="form-control mb-3" placeholder="Contraseña" required>
+
+                        <button type="submit" id="btnRegistro" class="btn btn-primary w-100">
+                            Registrarme como Cliente
+                        </button>
+                    </form>
+                    <p id="mensajeRegistro" class="mt-3 mb-0 text-center small"></p>
+                </div>
+            </div>
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        // --- INICIO DE SESIÓN ---
         document.getElementById("formLogin").addEventListener("submit", async function (e) {
             e.preventDefault();
 
             const usuarioInput = document.getElementById("usuario").value.trim().toLowerCase();
             const passwordInput = document.getElementById("password").value;
-            const mensajeEl = document.getElementById("mensaje");
+            const mensajeEl = document.getElementById("mensajeLogin");
             const btnLogin = document.getElementById("btnLogin");
 
             mensajeEl.textContent = "";
             btnLogin.disabled = true;
 
             try {
-                const resp = await fetch("/api/usuarios", {
+                // Primero intenta endpoint dedicado /api/usuarios/login si existe
+                let resp = await fetch("/api/usuarios/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        email: usuarioInput,
+                        contrasena: passwordInput,
+                        password: passwordInput
+                    })
+                });
+
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const u = data.usuario || data;
+                    const rol = String(u.tipoUsuario || u.rol || "CLIENTE").toUpperCase();
+                    const nombre = u.nombre || u.email || u.correo || usuarioInput;
+                    const correo = u.email || u.correo || "";
+
+                    localStorage.setItem("fincarent_rol", rol);
+                    localStorage.setItem("fincarent_usuario", nombre);
+                    localStorage.setItem("fincarent_correo", correo);
+
+                    window.location.href = (rol === "ADMINISTRADOR" || rol === "PROPIETARIO")
+                        ? "/dashboard.html"
+                        : "/index.html";
+                    return;
+                }
+
+                // Respaldo: consultar lista en /api/usuarios
+                resp = await fetch("/api/usuarios", {
                     headers: { "X-Rol": "ADMINISTRADOR" }
                 });
 
                 if (!resp.ok) {
-                    mensajeEl.textContent = "No se pudo consultar la lista de usuarios en el servidor.";
+                    mensajeEl.textContent = "Correo o contraseña incorrectos.";
                     return;
                 }
 
@@ -63,8 +125,8 @@
                 }
 
                 const encontrado = usuarios.find(u => {
-                    const correo = String(u.correo || u.email || "").toLowerCase();
-                    const nombre = String(u.nombre || u.usuario || u.username || "").toLowerCase();
+                    const correo = String(u.correo || u.email || "").trim().toLowerCase();
+                    const nombre = String(u.nombre || u.usuario || u.username || "").trim().toLowerCase();
                     return usuarioInput === correo || usuarioInput === nombre;
                 });
 
@@ -73,14 +135,16 @@
                     return;
                 }
 
-                if (encontrado.password && String(encontrado.password) !== passwordInput) {
+                const claveGuardada = encontrado.contrasena ?? encontrado.password;
+                if (claveGuardada !== undefined && String(claveGuardada) !== passwordInput) {
                     mensajeEl.textContent = "Contraseña incorrecta.";
                     return;
                 }
 
-                const rol = String(encontrado.rol || "CLIENTE").toUpperCase();
+                const rol = String(encontrado.tipoUsuario || encontrado.rol || "CLIENTE").toUpperCase();
                 localStorage.setItem("fincarent_rol", rol);
-                localStorage.setItem("fincarent_usuario", encontrado.nombre || encontrado.correo || usuarioInput);
+                localStorage.setItem("fincarent_usuario", encontrado.nombre || encontrado.email || encontrado.correo || usuarioInput);
+                localStorage.setItem("fincarent_correo", encontrado.email || encontrado.correo || "");
 
                 if (rol === "ADMINISTRADOR" || rol === "PROPIETARIO") {
                     window.location.href = "/dashboard.html";
@@ -91,6 +155,64 @@
                 mensajeEl.textContent = "Error de conexión con el servidor.";
             } finally {
                 btnLogin.disabled = false;
+            }
+        });
+
+       // --- REGISTRO DE CLIENTE ---
+        document.getElementById("formRegistro").addEventListener("submit", async function (e) {
+            e.preventDefault();
+
+            const nombre = document.getElementById("regNombre").value.trim();
+            const email = document.getElementById("regEmail").value.trim();
+            const contrasena = document.getElementById("regPassword").value;
+            const confirmarContrasena = document.getElementById("regConfirmPassword").value;
+            const mensajeEl = document.getElementById("mensajeRegistro");
+            const btnRegistro = document.getElementById("btnRegistro");
+
+            mensajeEl.className = "mt-3 mb-0 text-center small";
+            mensajeEl.textContent = "";
+
+            if (contrasena !== confirmarContrasena) {
+                mensajeEl.classList.add("text-danger");
+                mensajeEl.textContent = "Las contraseñas no coinciden. Verifica e intenta de nuevo.";
+                return;
+            }
+
+            btnRegistro.disabled = true;
+
+            try {
+                const resp = await fetch("/api/usuarios", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        nombre: nombre,
+                        email: email,
+                        contrasena: contrasena,
+                        confirmarContrasena: confirmarContrasena,
+                        password: contrasena,
+                        tipo: "CLIENTE",
+                        tipoUsuario: "CLIENTE",
+                        rol: "CLIENTE"
+                    })
+                });
+
+                if (!resp.ok) {
+                    const errorTexto = await resp.text();
+                    mensajeEl.classList.add("text-danger");
+                    mensajeEl.textContent = errorTexto || "No se pudo registrar el cliente.";
+                    return;
+                }
+
+                mensajeEl.classList.add("text-success");
+                mensajeEl.textContent = "¡Cuenta creada! Ya puedes iniciar sesión en la pestaña 'Iniciar Sesión'.";
+                document.getElementById("formRegistro").reset();
+                document.getElementById("usuario").value = email;
+                document.getElementById("tab-login").click();
+            } catch (err) {
+                mensajeEl.classList.add("text-danger");
+                mensajeEl.textContent = "Error de conexión con el servidor.";
+            } finally {
+                btnRegistro.disabled = false;
             }
         });
     </script>

@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -33,6 +34,9 @@ public class Usuario {
     @NotBlank(message = "La contraseña es obligatoria")
     @Column(name = "contrasena", nullable = false)
     private String contrasena;
+
+    @Transient
+    private String confirmarContrasena;
 
     @NotNull(message = "El tipo de rol es obligatorio")
     @Enumerated(EnumType.STRING)
@@ -71,6 +75,14 @@ public class Usuario {
         this.contrasena = contrasena;
     }
 
+    public String getConfirmarContrasena() {
+        return confirmarContrasena;
+    }
+
+    public void setConfirmarContrasena(String confirmarContrasena) {
+        this.confirmarContrasena = confirmarContrasena;
+    }
+
     public TipoUsuario getTipo() {
         return tipo;
     }
@@ -78,4 +90,4 @@ public class Usuario {
     public void setTipo(TipoUsuario tipo) {
         this.tipo = tipo;
     }
-}   
+}

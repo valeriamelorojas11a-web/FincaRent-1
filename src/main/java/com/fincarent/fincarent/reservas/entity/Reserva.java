@@ -3,6 +3,8 @@ package com.fincarent.fincarent.reservas.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "reservas")
@@ -45,6 +47,14 @@ public class Reserva {
     @Column(nullable = false)
     private String estado;
 
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(
+        name = "reserva_servicios_extras",
+        joinColumns = @JoinColumn(name = "reserva_id"),
+        inverseJoinColumns = @JoinColumn(name = "servicio_extra_id")
+    )
+    private List<ServicioExtra> serviciosExtras = new ArrayList<>();
+
     public Reserva() {
     }
 
@@ -74,4 +84,7 @@ public class Reserva {
 
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
+
+    public List<ServicioExtra> getServiciosExtras() { return serviciosExtras; }
+    public void setServiciosExtras(List<ServicioExtra> serviciosExtras) { this.serviciosExtras = serviciosExtras; }
 }

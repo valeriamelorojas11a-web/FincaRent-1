@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -42,9 +43,34 @@ public class UsuarioRestController {
     }
 
     @PostMapping
-    public ResponseEntity<Usuario> registrar(@Valid @RequestBody Usuario usuario) {
+    public ResponseEntity<?> registrar(@Valid @RequestBody Usuario usuario) {
+        if (usuario.getConfirmarContrasena() != null
+                && !usuario.getContrasena().equals(usuario.getConfirmarContrasena())) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Las contraseñas no coinciden"));
+        }
         Usuario creado = usuarioService.crearUsuario(usuario);
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody Map<String, String> credenciales) {
+        String email = credenciales.getOrDefault("email", credenciales.get("correo"));
+        String contrasena = credenciales.getOrDefault("contrasena", credenciales.get("password"));
+
+        if (email == null || email.isBlank() || contrasena == null || contrasena.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Debes ingresar correo y contraseña"));
+        }
+
+        Usuario usuario = usuarioService.login(email.trim(), contrasena);
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("id", usuario.getIdUsuario());
+        respuesta.put("nombre", usuario.getNombre());
+        respuesta.put("email", usuario.getEmail());
+        respuesta.put("rol", usuario.getTipo() != null ? usuario.getTipo() : TipoUsuario.CLIENTE);
+
+        return ResponseEntity.ok(respuesta);
     }
 
     @PutMapping("/{id}")

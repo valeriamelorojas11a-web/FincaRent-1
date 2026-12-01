@@ -18,9 +18,9 @@
 <nav class="navbar navbar-dark bg-success">
     <div class="container-fluid">
 
-        <span class="navbar-brand">
+        <span id="tituloNavbar" class="navbar-brand">
             <i class="bi bi-house-heart-fill"></i>
-            Panel Administrativo FincaRent
+            Panel FincaRent
         </span>
 
         <div class="d-flex align-items-center gap-2">
@@ -35,13 +35,16 @@
     </div>
 </nav>
 
-<div class="container mt-4">
+<div class="container mt-4 pb-5">
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <h2 class="mb-0">Registros</h2>
+        <div>
+            <h2 id="tituloDashboard" class="mb-0">Dashboard</h2>
+            <small id="subtituloDashboard" class="text-muted">Vista general del sistema</small>
+        </div>
 
         <div class="d-flex align-items-center gap-2">
-            <label for="rolDashboard" class="form-label mb-0 fw-semibold">Rol de consulta:</label>
+            <label for="rolDashboard" class="form-label mb-0 fw-semibold">Rol:</label>
             <select id="rolDashboard" class="form-select form-select-sm" style="width: auto;" onchange="cargarDashboard()">
                 <option value="ADMINISTRADOR" selected>ADMINISTRADOR</option>
                 <option value="PROPIETARIO">PROPIETARIO</option>
@@ -55,142 +58,167 @@
 
     <div id="alertaDashboard" class="alert alert-warning d-none"></div>
 
+    <!-- TARJETAS GENERALES -->
     <div class="row">
 
         <!-- FINCAS -->
         <div class="col-md-4 mb-3">
-
             <div class="card text-center shadow">
-
                 <div class="card-body">
-
                     <i class="bi bi-house display-4 text-success"></i>
-
                     <h3 id="totalFincas">9</h3>
-
-                    <p>Fincas Registradas</p>
-
+                    <p id="labelCard1" class="mb-0">Fincas Registradas</p>
                 </div>
-
             </div>
-
         </div>
-
 
         <!-- RESERVAS -->
         <div class="col-md-4 mb-3">
-
             <div class="card text-center shadow">
-
                 <div class="card-body">
-
                     <i class="bi bi-calendar-check display-4 text-primary"></i>
-
                     <h3 id="totalReservas">0</h3>
-
-                    <p>Reservas</p>
-
+                    <p id="labelCard2" class="mb-0">Reservas</p>
                 </div>
-
             </div>
-
         </div>
 
-
-        <!-- USUARIOS -->
+        <!-- USUARIOS / INGRESOS -->
         <div class="col-md-4 mb-3">
-
             <div class="card text-center shadow">
-
                 <div class="card-body">
-
-                    <i class="bi bi-people display-4 text-warning"></i>
-
+                    <i id="iconoCard3" class="bi bi-people display-4 text-warning"></i>
                     <h3 id="totalUsuarios">0</h3>
-
-                    <p>Usuarios</p>
-
+                    <p id="labelCard3" class="mb-0">Usuarios</p>
                 </div>
-
             </div>
-
         </div>
 
     </div>
 
-
-    <!-- ÚLTIMAS RESERVAS -->
-
-    <div class="card shadow mt-4">
-
-        <div class="card-header bg-success text-white">
-
-            Últimas Reservas
-
+    <!-- SECCIÓN EXCLUSIVA DEL PROPIETARIO: TABLA DE VENTAS / ARRENDAMIENTOS -->
+    <div id="seccionVentasPropietario" class="card shadow mt-4 d-none">
+        <div class="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>
+                <i class="bi bi-cash-stack"></i>
+                Tabla de Ventas y Arrendamientos (Exclusiva Propietario)
+            </span>
+            <span class="badge bg-success fs-6">
+                Total Ingresos: <span id="totalIngresosPropietario">$0</span>
+            </span>
         </div>
 
         <div class="card-body">
-
             <div class="table-responsive">
-
-                <table class="table table-striped align-middle">
-
-                    <thead>
-
+                <table class="table table-bordered table-hover align-middle">
+                    <thead class="table-light">
                         <tr>
-
-                            <th>Cliente</th>
-
+                            <th># Reserva</th>
                             <th>Finca</th>
-
-                            <th>Fecha entrada</th>
-
-                            <th>Fecha salida</th>
-
+                            <th>Arrendatario</th>
+                            <th>Fechas</th>
+                            <th>Servicios Extras</th>
                             <th>Estado</th>
-
-                            <th>Acción</th>
-
+                            <th>Valor Arrendamiento</th>
                         </tr>
-
                     </thead>
-
-                    <tbody id="tablaReservasBody">
-
+                    <tbody id="tablaVentasPropietarioBody">
                         <tr>
-
-                            <td colspan="6" class="text-center text-muted">
-
-                                Cargando reservas...
-
+                            <td colspan="7" class="text-center text-muted">
+                                Cargando arrendamientos...
                             </td>
-
                         </tr>
-
                     </tbody>
-
                 </table>
-
             </div>
+        </div>
+    </div>
 
+    <!-- ÚLTIMAS RESERVAS -->
+    <div id="seccionReservasGeneral" class="card shadow mt-4">
+        <div id="headerReservas" class="card-header bg-success text-white">
+            Últimas Reservas
         </div>
 
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>Cliente</th>
+                            <th>Finca</th>
+                            <th>Fecha entrada</th>
+                            <th>Fecha salida</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaReservasBody">
+                        <tr>
+                            <td colspan="6" class="text-center text-muted">
+                                Cargando reservas...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
 </div>
-
 
 <script>
     const API_RESERVAS = "/api/reservas";
     const API_USUARIOS = "/api/usuarios";
 
     function obtenerRolActivo() {
+        const params = new URLSearchParams(window.location.search);
+        const rolUrl = params.get("rol");
         const selectEl = document.getElementById("rolDashboard");
         const guardado = localStorage.getItem("fincarent_rol");
-        if (guardado && selectEl && Array.from(selectEl.options).some(o => o.value === guardado) && !selectEl.dataset.manual) {
-            selectEl.value = guardado;
+
+        if (!selectEl.dataset.manual) {
+            const rolInicial = (rolUrl || guardado || "ADMINISTRADOR").toUpperCase();
+            if (Array.from(selectEl.options).some(o => o.value === rolInicial)) {
+                selectEl.value = rolInicial;
+            }
         }
         return selectEl ? selectEl.value : "ADMINISTRADOR";
+    }
+
+    function aplicarVistaPorRol(rol) {
+        const tituloNavbar = document.getElementById("tituloNavbar");
+        const tituloDashboard = document.getElementById("tituloDashboard");
+        const subtituloDashboard = document.getElementById("subtituloDashboard");
+        const labelCard3 = document.getElementById("labelCard3");
+        const iconoCard3 = document.getElementById("iconoCard3");
+        const seccionVentas = document.getElementById("seccionVentasPropietario");
+        const seccionReservas = document.getElementById("seccionReservasGeneral");
+
+        seccionVentas.classList.add("d-none");
+        seccionReservas.classList.remove("d-none");
+
+        if (rol === "PROPIETARIO") {
+            tituloNavbar.innerHTML = `<i class="bi bi-house-heart-fill"></i> Panel del Propietario - FincaRent`;
+            tituloDashboard.textContent = "Dashboard del Propietario";
+            subtituloDashboard.textContent = "Consulta tus fincas, reservas y tabla exclusiva de ventas y arrendamientos";
+            labelCard3.textContent = "Ingresos por Arrendamientos";
+            iconoCard3.className = "bi bi-cash-coin display-4 text-success";
+            seccionVentas.classList.remove("d-none");
+        } else if (rol === "CLIENTE") {
+            tituloNavbar.innerHTML = `<i class="bi bi-house-heart-fill"></i> Panel del Cliente - FincaRent`;
+            tituloDashboard.textContent = "Dashboard del Cliente";
+            subtituloDashboard.textContent = "Explora fincas disponibles y revisa el estado de tus reservas";
+            labelCard3.textContent = "Servicios Extras Disponibles";
+            iconoCard3.className = "bi bi-stars display-4 text-info";
+            document.getElementById("totalUsuarios").textContent = "5";
+        } else {
+            tituloNavbar.innerHTML = `<i class="bi bi-house-heart-fill"></i> Panel Administrativo - FincaRent`;
+            tituloDashboard.textContent = "Dashboard del Administrador";
+            subtituloDashboard.textContent = "Administración global de fincas, reservas y usuarios";
+            labelCard3.textContent = "Usuarios";
+            iconoCard3.className = "bi bi-people display-4 text-warning";
+        }
     }
 
     function formatearFecha(fechaStr) {
@@ -215,6 +243,10 @@
     }
 
     async function cargarUsuarios(rol) {
+        if (rol === "CLIENTE") {
+            document.getElementById("totalUsuarios").textContent = "5";
+            return;
+        }
         const totalUsuariosEl = document.getElementById("totalUsuarios");
         try {
             const resp = await fetch(API_USUARIOS, {
@@ -222,11 +254,83 @@
             });
             if (!resp.ok) return;
             const usuarios = await resp.json();
-            if (Array.isArray(usuarios) && totalUsuariosEl) {
+            if (Array.isArray(usuarios) && totalUsuariosEl && rol === "ADMINISTRADOR") {
                 totalUsuariosEl.textContent = usuarios.length;
             }
         } catch (err) {
-            // Si el endpoint de usuarios no aplica o falla, mantiene el valor actual
+            // Mantiene el valor actual si no aplica
+        }
+    }
+
+    async function cargarVentasPropietario(rol) {
+        if (rol !== "PROPIETARIO") return;
+
+        const tbodyVentas = document.getElementById("tablaVentasPropietarioBody");
+        const totalIngresosEl = document.getElementById("totalIngresosPropietario");
+        const card3El = document.getElementById("totalUsuarios");
+
+        try {
+            const resp = await fetch(`${API_RESERVAS}/ventas-propietario`, {
+                headers: { "X-Rol": "PROPIETARIO" }
+            });
+
+            if (!resp.ok) {
+                tbodyVentas.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center text-danger">
+                            No se pudo cargar la tabla de ventas del propietario.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            const data = await resp.json();
+            const arrendamientos = Array.isArray(data.arrendamientos) ? data.arrendamientos : [];
+            const totalIngresos = Number(data.totalIngresos || 0);
+
+            const formatoCOP = `$${totalIngresos.toLocaleString("es-CO")}`;
+            totalIngresosEl.textContent = formatoCOP;
+            card3El.textContent = formatoCOP;
+
+            if (arrendamientos.length === 0) {
+                tbodyVentas.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">
+                            Aún no hay arrendamientos registrados para mostrar.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbodyVentas.innerHTML = arrendamientos.map(r => {
+                const extrasTexto = (Array.isArray(r.serviciosExtras) && r.serviciosExtras.length > 0)
+                    ? r.serviciosExtras.map(s => s.nombre).join(", ")
+                    : "Ninguno";
+                const estadoActual = r.estado || "Confirmada";
+                const badgeClase = estadoActual.toLowerCase().includes("cancel") ? "bg-danger" : "bg-success";
+
+                return `
+                    <tr>
+                        <td>#${r.id}</td>
+                        <td><strong>${r.finca ?? ""}</strong></td>
+                        <td>${r.nombre ?? ""}<br><small class="text-muted">${r.correo ?? ""}</small></td>
+                        <td>${formatearFecha(r.fechaEntrada)} - ${formatearFecha(r.fechaSalida)}</td>
+                        <td><small>${extrasTexto}</small></td>
+                        <td><span class="badge ${badgeClase}">${estadoActual}</span></td>
+                        <td class="fw-bold text-success">$${Number(r.precio || 0).toLocaleString("es-CO")}</td>
+                    </tr>
+                `;
+            }).join("");
+        } catch (err) {
+            tbodyVentas.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center text-danger">
+                        Error de conexión al consultar las ventas del propietario.
+                    </td>
+                </tr>
+            `;
         }
     }
 
@@ -253,7 +357,7 @@
         }
     }
 
-    function renderizarReservas(reservas) {
+    function renderizarReservas(reservas, rol) {
         const tbody = document.getElementById("tablaReservasBody");
         const totalReservasEl = document.getElementById("totalReservas");
 
@@ -267,7 +371,7 @@
             tbody.innerHTML = `
                 <tr>
                     <td colspan="6" class="text-center text-muted">
-                        No hay reservas registradas.
+                        ${rol === "CLIENTE" ? "Como cliente, puedes realizar nuevas reservas desde el catálogo." : "No hay reservas registradas."}
                     </td>
                 </tr>
             `;
@@ -308,8 +412,10 @@
         if (selectEl) selectEl.dataset.manual = "true";
         const rol = obtenerRolActivo();
         mostrarAlerta("");
+        aplicarVistaPorRol(rol);
 
         await cargarUsuarios(rol);
+        await cargarVentasPropietario(rol);
 
         try {
             const resp = await fetch(API_RESERVAS, {
@@ -319,20 +425,24 @@
             const data = await resp.json().catch(() => ({}));
 
             if (!resp.ok) {
-                renderizarReservas([]);
-                mostrarAlerta(data.message || data.error || `El rol ${rol} no tiene permiso para consultar las reservas.`);
+                renderizarReservas([], rol);
+                if (rol !== "CLIENTE") {
+                    mostrarAlerta(data.message || data.error || `El rol ${rol} no tiene permiso para consultar las reservas.`);
+                }
                 return;
             }
 
-            renderizarReservas(data);
+            renderizarReservas(data, rol);
         } catch (err) {
-            renderizarReservas([]);
+            renderizarReservas([], rol);
             mostrarAlerta("No se pudieron cargar las reservas desde el servidor.");
         }
     }
 
     function cerrarSesion() {
         localStorage.removeItem("fincarent_rol");
+        localStorage.removeItem("fincarent_usuario");
+        localStorage.removeItem("fincarent_correo");
         window.location.href = "/login.html";
     }
 

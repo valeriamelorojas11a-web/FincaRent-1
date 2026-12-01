@@ -35,6 +35,26 @@ public class UsuarioService {
         return usuarioRepository.save(usuario);
     }
 
+    public Usuario login(String emailONombre, String contrasena) {
+        String entrada = emailONombre.trim().toLowerCase();
+
+        Usuario usuario = usuarioRepository.findAll().stream()
+                .filter(u -> (u.getEmail() != null && u.getEmail().trim().toLowerCase().equals(entrada))
+                        || (u.getNombre() != null && u.getNombre().trim().toLowerCase().equals(entrada)))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Usuario o correo no encontrado"));
+
+        if (usuario.getContrasena() == null || !usuario.getContrasena().equals(contrasena)) {
+            throw new IllegalArgumentException("Contraseña incorrecta");
+        }
+
+        if (usuario.getTipo() == null) {
+            usuario.setTipo(TipoUsuario.CLIENTE);
+        }
+
+        return usuario;
+    }
+
     public Usuario actualizarUsuario(Long id, Usuario datosActualizados, TipoUsuario rolSolicitante) {
         if (rolSolicitante != TipoUsuario.ADMINISTRADOR) {
             throw new IllegalArgumentException("Solo un ADMINISTRADOR puede actualizar un usuario");

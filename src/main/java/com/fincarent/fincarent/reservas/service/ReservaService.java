@@ -1,21 +1,27 @@
 package com.fincarent.fincarent.reservas.service;
 
 import com.fincarent.fincarent.reservas.entity.Reserva;
+import com.fincarent.fincarent.reservas.entity.ServicioExtra;
 import com.fincarent.fincarent.reservas.repository.ReservaRepository;
+import com.fincarent.fincarent.reservas.repository.ServicioExtraRepository;
 import com.fincarent.fincarent.usuarios.model.TipoUsuario;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class ReservaService {
 
     private final ReservaRepository reservaRepository;
+    private final ServicioExtraRepository servicioExtraRepository;
 
-    public ReservaService(ReservaRepository reservaRepository) {
+    public ReservaService(ReservaRepository reservaRepository,
+                          ServicioExtraRepository servicioExtraRepository) {
         this.reservaRepository = reservaRepository;
+        this.servicioExtraRepository = servicioExtraRepository;
     }
 
     public List<Reserva> listarReservas(TipoUsuario rolSolicitante) {
@@ -53,6 +59,9 @@ public class ReservaService {
             reserva.setEstado(reserva.getEstado().trim());
         }
 
+        // Asociar servicios extras elegidos en el modal y sumar su costo al precio total
+        procesarServiciosExtras(reserva, reserva.getPrecio());
+
         return reservaRepository.save(reserva);
     }
 
@@ -83,13 +92,15 @@ public class ReservaService {
         existente.setCorreo(datosActualizados.getCorreo());
         existente.setTelefono(datosActualizados.getTelefono());
         existente.setFinca(fincaEfectiva);
-        existente.setPrecio(datosActualizados.getPrecio());
         existente.setFechaEntrada(entrada);
         existente.setFechaSalida(salida);
 
         if (datosActualizados.getEstado() != null && !datosActualizados.getEstado().isBlank()) {
             existente.setEstado(datosActualizados.getEstado().trim());
         }
+
+        existente.setServiciosExtras(datosActualizados.getServiciosExtras());
+        procesarServiciosExtras(existente, datosActualizados.getPrecio());
 
         return reservaRepository.save(existente);
     }
@@ -116,6 +127,25 @@ public class ReservaService {
         Reserva existente = reservaRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada con id: " + id));
         reservaRepository.delete(existente);
+    }
+
+    private void procesarServiciosExtras(Reserva reserva, Integer precioBase) {
+        int base = (precioBase != null) ? precioBase : 0;
+        if (reserva.getServiciosExtras() != null && !reserva.getServiciosExtras().isEmpty()) {
+            List<Long> ids = reserva.getServiciosExtras().stream()
+                    .map(ServicioExtra::getId)
+                    .toList();
+            List<ServicioExtra> extrasReales = servicioExtraRepository.findAllById(ids);
+            reserva.setServiciosExtras(extrasReales);
+
+            int totalExtras = extrasReales.stream()
+                    .mapToInt(ServicioExtra::getPrecio)
+                    .sum();
+            reserva.setPrecio(base + totalExtras);
+        } else {
+            reserva.setServiciosExtras(new ArrayList<>());
+            reserva.setPrecio(base);
+        }
     }
 
     private void validarFechas(LocalDate fechaEntrada, LocalDate fechaSalida) {
