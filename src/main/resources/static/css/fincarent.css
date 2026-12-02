@@ -228,4 +228,49 @@ section h2 {
     border-radius: 20px;
     padding: 2.25rem;
     box-shadow: var(--shadow-card);
+    /* --- MODO OSCURO PARA DASHBOARDS --- */
+body.dark-mode {
+    background-color: #121614 !important;
+    color: #e9ecef !important;
+}
+
+body.dark-mode .navbar {
+    background-color: #1a211e !important;
+    border-bottom: 1px solid #2c3833 !important;
+}
+
+body.dark-mode .card,
+body.dark-mode .card-header,
+body.dark-mode .list-group-item {
+    background-color: #1e2623 !important;
+    color: #e9ecef !important;
+    border-color: #2f3b36 !important;
+}
+
+body.dark-mode .table {
+    --bs-table-bg: #1e2623;
+    --bs-table-color: #e9ecef;
+    --bs-table-border-color: #2f3b36;
+    --bs-table-hover-bg: #26302c;
+}
+
+body.dark-mode .table-light th {
+    background-color: #26302c !important;
+    color: #e9ecef !important;
+}
+
+body.dark-mode .form-control,
+body.dark-mode .form-select {
+    background-color: #26302c !important;
+    color: #ffffff !important;
+    border-color: #3a4842 !important;
+}
+
+body.dark-mode .form-control::placeholder {
+    color: #9aa8a2 !important;
+}
+
+body.dark-mode .text-muted {
+    color: #a3b1ab !important;
+}
 }

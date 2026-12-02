@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Propietario - FincaRent</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/css/fincarent.css">
+</head>
+<body class="bg-light">
+
+  <nav class="navbar navbar-expand-lg bg-white border-bottom px-4">
+        <a class="navbar-brand fw-bold text-success" href="#"><i class="bi bi-house-check-fill me-2"></i>FincaRent | Propietario</a>
+        <div class="ms-auto d-flex align-items-center gap-2">
+            <a href="/index.html" target="_blank" class="btn btn-outline-success btn-sm">
+                <i class="bi bi-box-arrow-up-right me-1"></i> Ver sitio público
+            </a>
+            <button id="btnDarkMode" class="btn btn-outline-secondary btn-sm" onclick="toggleModoOscuro()">
+                <i class="bi bi-moon-stars-fill me-1"></i> Modo oscuro
+            </button>
+            <span id="navUsuario" class="small text-muted mx-1"></span>
+            <button class="btn btn-outline-danger btn-sm" onclick="cerrarSesion()">
+                <i class="bi bi-box-arrow-right"></i> Salir
+            </button>
+        </div>
+    </nav>      
+
+    <div class="container py-4">
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <h6 class="text-muted mb-1">Reservas Recibidas</h6>
+                        <h3 id="propTotalReservas" class="fw-bold mb-0">0</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <h6 class="text-muted mb-1">Ventas Acumuladas</h6>
+                        <h3 id="propTotalVentas" class="fw-bold text-success mb-0">$0</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Agregar Servicio Extra -->
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white fw-bold">Nuevo Servicio Extra</div>
+                    <div class="card-body">
+                        <form id="formServicioExtra">
+                            <input type="text" id="extraNombre" class="form-control mb-2" placeholder="Nombre (ej. Cabalgata)" required>
+                            <input type="text" id="extraDesc" class="form-control mb-2" placeholder="Descripción breve">
+                            <input type="number" id="extraPrecio" class="form-control mb-3" placeholder="Precio (COP)" min="0" required>
+                            <button type="submit" class="btn btn-success w-100">Guardar Servicio</button>
+                        </form>
+                        <p id="msgExtra" class="small mt-2 mb-0 text-center"></p>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm mt-3">
+                    <div class="card-header bg-white fw-bold">Servicios Extras Disponibles</div>
+                    <ul id="listaExtras" class="list-group list-group-flush">
+                        <li class="list-group-item text-muted small">Cargando...</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tabla de Ventas y Reservas -->
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white fw-bold">Detalle de Reservas y Ventas</div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Finca</th>
+                                    <th>Cliente</th>
+                                    <th>Fechas</th>
+                                    <th>Estado</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaVentasProp">
+                                <tr><td colspan="5" class="text-center text-muted py-3">Cargando...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function verificarAcceso() {
+            const rol = localStorage.getItem("fincarent_rol");
+            if (!rol) { window.location.href = "/login.html"; return; }
+            if (rol !== "PROPIETARIO") {
+                const rutas = { ADMINISTRADOR: "/dashboard-admin.html", CLIENTE: "/dashboard-cliente.html" };
+                window.location.href = rutas[rol] || "/login.html";
+            }
+        })();
+
+        document.getElementById("navUsuario").textContent = localStorage.getItem("fincarent_usuario") || "Propietario";
+
+        function cerrarSesion() {
+            localStorage.clear();
+            window.location.href = "/login.html";
+        }
+        
+
+        function aplicarTemaGuardado() {
+            const activo = localStorage.getItem("fincarent_dark") === "true";
+            document.body.classList.toggle("dark-mode", activo);
+            const btn = document.getElementById("btnDarkMode");
+            if (btn) {
+                btn.innerHTML = activo
+                    ? '<i class="bi bi-sun-fill me-1"></i> Modo claro'
+                    : '<i class="bi bi-moon-stars-fill me-1"></i> Modo oscuro';
+            }
+        }
+
+        function toggleModoOscuro() {
+            const nuevoEstado = !document.body.classList.contains("dark-mode");
+            localStorage.setItem("fincarent_dark", nuevoEstado);
+            aplicarTemaGuardado();
+        }
+
+        aplicarTemaGuardado();
+
+        async function cargarDatosPropietario() {
+            try {
+                const [respRes, respExtras] = await Promise.all([
+                    fetch("/api/reservas", { headers: { "X-Rol": "PROPIETARIO" } }),
+                    fetch("/api/servicios-extras", { headers: { "X-Rol": "PROPIETARIO" } })
+                ]);
+
+                if (respRes.ok) {
+                    const reservas = await respRes.json();
+                    document.getElementById("propTotalReservas").textContent = reservas.length;
+                    const ventas = reservas.reduce((acc, r) => acc + (Number(r.precio) || 0), 0);
+                    document.getElementById("propTotalVentas").textContent = "$" + ventas.toLocaleString("es-CO");
+
+                    document.getElementById("tablaVentasProp").innerHTML = reservas.map(r => `
+                        <tr>
+                            <td class="fw-semibold">${r.finca || "-"}</td>
+                            <td>${r.nombre || r.correo || "-"}</td>
+                            <td class="small">${r.fechaEntrada || ""} al ${r.fechaSalida || ""}</td>
+                            <td><span class="badge bg-info text-dark">${r.estado || "PENDIENTE"}</span></td>
+                            <td class="fw-bold text-success">$${(Number(r.precio) || 0).toLocaleString("es-CO")}</td>
+                        </tr>
+                    `).join("") || '<tr><td colspan="5" class="text-center py-3">Aún no hay reservas</td></tr>';
+                }
+
+                if (respExtras.ok) {
+                    const extras = await respExtras.json();
+                    document.getElementById("listaExtras").innerHTML = extras.map(ex => `
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>${ex.nombre}</span>
+                            <span class="badge bg-success-subtle text-success">$${(Number(ex.precio) || 0).toLocaleString("es-CO")}</span>
+                        </li>
+                    `).join("") || '<li class="list-group-item text-muted small">Sin servicios extras</li>';
+                }
+            } catch (e) {
+                console.error("Error cargando datos propietario:", e);
+            }
+        }
+
+        document.getElementById("formServicioExtra").addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const msg = document.getElementById("msgExtra");
+            try {
+                const resp = await fetch("/api/servicios-extras", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-Rol": "PROPIETARIO" },
+                    body: JSON.stringify({
+                        nombre: document.getElementById("extraNombre").value.trim(),
+                        descripcion: document.getElementById("extraDesc").value.trim(),
+                        precio: Number(document.getElementById("extraPrecio").value)
+                    })
+                });
+                if (!resp.ok) {
+                    msg.className = "small mt-2 mb-0 text-center text-danger";
+                    msg.textContent = "No se pudo guardar el servicio.";
+                    return;
+                }
+                msg.className = "small mt-2 mb-0 text-center text-success";
+                msg.textContent = "Servicio extra agregado.";
+                this.reset();
+                cargarDatosPropietario();
+            } catch (err) {
+                msg.className = "small mt-2 mb-0 text-center text-danger";
+                msg.textContent = "Error de conexión.";
+            }
+        });
+
+        cargarDatosPropietario();
+    </script>
+</body>
+</html>
