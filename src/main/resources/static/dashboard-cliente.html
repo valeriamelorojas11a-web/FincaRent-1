@@ -27,33 +27,80 @@
     <div class="container py-5">
         <div class="text-center mb-5">
             <h2 class="fw-bold">Bienvenido, <span id="tituloCliente" class="text-success">Cliente</span></h2>
-            <p class="text-muted">Consulta el estado de tus reservas rurales o agenda tu próxima estadía.</p>
-            <a href="/index.html" class="btn btn-success px-4">
-                <i class="bi bi-calendar-plus me-1"></i> Hacer una Nueva Reserva
-            </a>
+            <p class="text-muted">Consulta el estado de tus reservas rurales, cancela si cambias de planes o agenda otra estadía.</p>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a href="/index.html" class="btn btn-success px-4">
+                    <i class="bi bi-calendar-plus me-1"></i> Hacer una Nueva Reserva
+                </a>
+                <button class="btn btn-outline-primary px-4" onclick="abrirModalOtraReserva()">
+                    <i class="bi bi-search me-1"></i> Consultar / Mirar Otra Reserva
+                </button>
+            </div>
         </div>
 
-        <div class="card border shadow-sm mx-auto" style="max-width: 900px;">
-            <div class="card-header bg-white fw-bold">Mis Reservas</div>
+        <div id="alertaCliente" class="alert d-none mx-auto" style="max-width: 960px;" role="alert"></div>
+
+        <div class="card border shadow-sm mx-auto" style="max-width: 960px;">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold">Mis Reservas</span>
+                <button class="btn btn-sm btn-outline-secondary" onclick="cargarMisReservas()">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
+                </button>
+            </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
+                            <th>#</th>
                             <th>Finca</th>
                             <th>Entrada</th>
                             <th>Salida</th>
                             <th>Estado</th>
                             <th>Valor</th>
+                            <th class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="tablaMisReservas">
-                        <tr><td colspan="5" class="text-center text-muted py-4">Cargando tus reservas...</td></tr>
+                        <tr><td colspan="7" class="text-center text-muted py-4">Cargando tus reservas...</td></tr>
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
 
+    <!-- Modal Detalle y Exploración de Otra Reserva -->
+    <div class="modal fade" id="modalDetalleReserva" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold text-success">
+                        <i class="bi bi-journal-check me-2"></i>Detalle de Reserva
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="selectorOtraReserva" class="form-label small text-muted fw-semibold">
+                            Cambiar a otra reserva registrada:
+                        </label>
+                        <select id="selectorOtraReserva" class="form-select form-select-sm" onchange="seleccionarReservaDesdeModal(this.value)">
+                        </select>
+                    </div>
+                    <div id="contenidoDetalleReserva" class="border rounded p-3 bg-light">
+                        <p class="text-muted mb-0">Selecciona una reserva para ver su información.</p>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <a href="/index.html" class="btn btn-success btn-sm">
+                        <i class="bi bi-house-add me-1"></i> Reservar otra finca
+                    </a>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         (function verificarAcceso() {
             const rol = localStorage.getItem("fincarent_rol");
@@ -69,10 +116,12 @@
         document.getElementById("navUsuario").textContent = nombreCliente;
         document.getElementById("tituloCliente").textContent = nombreCliente;
 
+        let misReservasCache = [];
+        let modalDetalle = null;
+
         function cerrarSesion() {
             localStorage.clear();
             window.location.href = "/login.html";
-        
         }
 
         function aplicarTemaGuardado() {
@@ -94,28 +143,156 @@
 
         aplicarTemaGuardado();
 
+        function mostrarAlerta(mensaje, tipo = "success") {
+            const alerta = document.getElementById("alertaCliente");
+            alerta.className = `alert alert-${tipo} mx-auto`;
+            alerta.textContent = mensaje;
+            alerta.classList.remove("d-none");
+            setTimeout(() => alerta.classList.add("d-none"), 4500);
+        }
+
+        function badgeEstado(estado) {
+            const est = String(estado || "Confirmada").trim();
+            if (est.toLowerCase().startsWith("cancel")) {
+                return `<span class="badge bg-danger">${est}</span>`;
+            }
+            if (est.toLowerCase().startsWith("pend")) {
+                return `<span class="badge bg-warning text-dark">${est}</span>`;
+            }
+            return `<span class="badge bg-success">${est}</span>`;
+        }
+
         async function cargarMisReservas() {
             try {
                 const resp = await fetch("/api/reservas", { headers: { "X-Rol": "CLIENTE" } });
-                if (!resp.ok) return;
+                if (!resp.ok) {
+                    mostrarAlerta("No se pudieron cargar tus reservas.", "danger");
+                    return;
+                }
 
                 const todas = await resp.json();
-                const mias = correoCliente
+                misReservasCache = correoCliente
                     ? todas.filter(r => String(r.correo || "").toLowerCase().trim() === correoCliente)
                     : todas;
 
-                document.getElementById("tablaMisReservas").innerHTML = mias.map(r => `
-                    <tr>
-                        <td class="fw-semibold">${r.finca || "-"}</td>
-                        <td>${r.fechaEntrada || "-"}</td>
-                        <td>${r.fechaSalida || "-"}</td>
-                        <td><span class="badge bg-success">${r.estado || "CONFIRMADA"}</span></td>
-                        <td class="fw-bold">$${(Number(r.precio) || 0).toLocaleString("es-CO")}</td>
-                    </tr>
-                `).join("") || '<tr><td colspan="5" class="text-center text-muted py-4">Aún no tienes reservas registradas con tu correo.</td></tr>';
+                document.getElementById("tablaMisReservas").innerHTML = misReservasCache.map(r => {
+                    const esCancelada = String(r.estado || "").toLowerCase().startsWith("cancel");
+                    return `
+                        <tr>
+                            <td class="text-muted small">#${r.id}</td>
+                            <td class="fw-semibold">${r.finca || "-"}</td>
+                            <td>${r.fechaEntrada || "-"}</td>
+                            <td>${r.fechaSalida || "-"}</td>
+                            <td>${badgeEstado(r.estado)}</td>
+                            <td class="fw-bold">$${(Number(r.precio) || 0).toLocaleString("es-CO")}</td>
+                            <td class="text-end">
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-primary" onclick="verDetalleReserva(${r.id})" title="Ver detalle">
+                                        <i class="bi bi-eye"></i> Ver
+                                    </button>
+                                    ${esCancelada
+                                        ? `<a href="/index.html" class="btn btn-outline-success" title="Reservar otra finca">
+                                             <i class="bi bi-calendar-plus"></i> Reservar otra
+                                           </a>`
+                                        : `<button class="btn btn-outline-danger" onclick="cancelarMiReserva(${r.id}, '${(r.finca || "").replace(/'/g, "\\'")}')" title="Cancelar reserva">
+                                             <i class="bi bi-x-circle"></i> Cancelar
+                                           </button>`
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join("") || '<tr><td colspan="7" class="text-center text-muted py-4">Aún no tienes reservas registradas con tu correo.</td></tr>';
             } catch (e) {
                 console.error("Error cargando reservas del cliente:", e);
+                mostrarAlerta("Error de conexión al consultar tus reservas.", "danger");
             }
+        }
+
+        async function cancelarMiReserva(id, nombreFinca) {
+            if (!confirm(`¿Seguro que deseas cancelar tu reserva #${id} en "${nombreFinca}"? Las fechas quedarán disponibles nuevamente.`)) {
+                return;
+            }
+            try {
+                const resp = await fetch(`/api/reservas/${id}/estado?estado=Cancelada`, {
+                    method: "PATCH",
+                    headers: { "X-Rol": "CLIENTE" }
+                });
+                if (!resp.ok) {
+                    const err = await resp.text();
+                    mostrarAlerta("No se pudo cancelar la reserva: " + err, "danger");
+                    return;
+                }
+                mostrarAlerta(`Reserva #${id} cancelada correctamente. Ya puedes elegir otra fecha o finca.`, "success");
+                await cargarMisReservas();
+            } catch (e) {
+                console.error("Error cancelando reserva:", e);
+                mostrarAlerta("Error de red al intentar cancelar la reserva.", "danger");
+            }
+        }
+
+        function renderizarDetalleEnModal(reserva) {
+            const contenedor = document.getElementById("contenidoDetalleReserva");
+            if (!reserva) {
+                contenedor.innerHTML = '<p class="text-muted mb-0">No hay reservas disponibles para mostrar.</p>';
+                return;
+            }
+            const extras = Array.isArray(reserva.serviciosExtras) && reserva.serviciosExtras.length > 0
+                ? reserva.serviciosExtras.map(s => `${s.nombre} ($${(Number(s.precio) || 0).toLocaleString("es-CO")})`).join(", ")
+                : "Ninguno";
+
+            contenedor.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold fs-6">${reserva.finca || "-"}</span>
+                    ${badgeEstado(reserva.estado)}
+                </div>
+                <div class="small text-muted mb-2">Reserva #${reserva.id} · Titular: ${reserva.nombre || nombreCliente}</div>
+                <hr class="my-2">
+                <div class="row g-2 small">
+                    <div class="col-6"><strong>Entrada:</strong><br>${reserva.fechaEntrada || "-"}</div>
+                    <div class="col-6"><strong>Salida:</strong><br>${reserva.fechaSalida || "-"}</div>
+                    <div class="col-12"><strong>Servicios extras:</strong><br>${extras}</div>
+                    <div class="col-12 mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
+                        <strong>Total:</strong>
+                        <span class="fw-bold text-success fs-6">$${(Number(reserva.precio) || 0).toLocaleString("es-CO")}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function llenarSelectorReservas(idSeleccionado) {
+            const selector = document.getElementById("selectorOtraReserva");
+            if (!misReservasCache.length) {
+                selector.innerHTML = '<option value="">No tienes otras reservas registradas</option>';
+                renderizarDetalleEnModal(null);
+                return;
+            }
+            selector.innerHTML = misReservasCache.map(r =>
+                `<option value="${r.id}" ${Number(r.id) === Number(idSeleccionado) ? "selected" : ""}>
+                    #${r.id} - ${r.finca} (${r.fechaEntrada} a ${r.fechaSalida}) [${r.estado || "Confirmada"}]
+                </option>`
+            ).join("");
+
+            const elegida = misReservasCache.find(r => Number(r.id) === Number(idSeleccionado)) || misReservasCache[0];
+            renderizarDetalleEnModal(elegida);
+        }
+
+        function seleccionarReservaDesdeModal(id) {
+            const encontrada = misReservasCache.find(r => Number(r.id) === Number(id));
+            renderizarDetalleEnModal(encontrada);
+        }
+
+        function verDetalleReserva(id) {
+            llenarSelectorReservas(id);
+            if (!modalDetalle) {
+                modalDetalle = new bootstrap.Modal(document.getElementById("modalDetalleReserva"));
+            }
+            modalDetalle.show();
+        }
+
+        function abrirModalOtraReserva() {
+            const primeraId = misReservasCache.length ? misReservasCache[0].id : null;
+            verDetalleReserva(primeraId);
         }
 
         cargarMisReservas();

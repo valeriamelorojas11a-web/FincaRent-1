@@ -25,15 +25,19 @@ public class ReservaService {
     }
 
     public List<Reserva> listarReservas(TipoUsuario rolSolicitante) {
-        if (rolSolicitante != TipoUsuario.ADMINISTRADOR && rolSolicitante != TipoUsuario.PROPIETARIO) {
-            throw new IllegalArgumentException("Solo un ADMINISTRADOR o PROPIETARIO puede listar todas las reservas");
+        if (rolSolicitante != TipoUsuario.ADMINISTRADOR
+                && rolSolicitante != TipoUsuario.PROPIETARIO
+                && rolSolicitante != TipoUsuario.CLIENTE) {
+            throw new IllegalArgumentException("Solo un ADMINISTRADOR, PROPIETARIO o CLIENTE puede listar reservas");
         }
         return reservaRepository.findAll();
     }
 
     public Reserva obtenerPorId(Long id, TipoUsuario rolSolicitante) {
-        if (rolSolicitante != TipoUsuario.ADMINISTRADOR && rolSolicitante != TipoUsuario.PROPIETARIO) {
-            throw new IllegalArgumentException("Solo un ADMINISTRADOR o PROPIETARIO puede consultar una reserva por ID");
+        if (rolSolicitante != TipoUsuario.ADMINISTRADOR
+                && rolSolicitante != TipoUsuario.PROPIETARIO
+                && rolSolicitante != TipoUsuario.CLIENTE) {
+            throw new IllegalArgumentException("Solo un ADMINISTRADOR, PROPIETARIO o CLIENTE puede consultar una reserva por ID");
         }
         return reservaRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada con id: " + id));
@@ -107,15 +111,34 @@ public class ReservaService {
 
     @Transactional
     public Reserva actualizarEstado(Long id, String nuevoEstado, TipoUsuario rolSolicitante) {
-        if (rolSolicitante != TipoUsuario.ADMINISTRADOR && rolSolicitante != TipoUsuario.PROPIETARIO) {
-            throw new IllegalArgumentException("Solo un ADMINISTRADOR o PROPIETARIO puede cambiar el estado de una reserva");
+        if (rolSolicitante != TipoUsuario.ADMINISTRADOR
+                && rolSolicitante != TipoUsuario.PROPIETARIO
+                && rolSolicitante != TipoUsuario.CLIENTE) {
+            throw new IllegalArgumentException("Solo un ADMINISTRADOR, PROPIETARIO o CLIENTE puede cambiar el estado de una reserva");
         }
         if (nuevoEstado == null || nuevoEstado.isBlank()) {
             throw new IllegalArgumentException("El nuevo estado es obligatorio");
         }
+
+        String estadoLimpio = nuevoEstado.trim();
+        if (rolSolicitante == TipoUsuario.CLIENTE && !estadoLimpio.toLowerCase().startsWith("cancel")) {
+            throw new IllegalArgumentException("Un CLIENTE solo puede cancelar su reserva");
+        }
+
         Reserva reserva = reservaRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada con id: " + id));
-        reserva.setEstado(nuevoEstado.trim());
+
+        // Si se confirma o reactiva la reserva (no es cancelada), verificar que no cruce con otra activa
+        if (!estadoLimpio.toLowerCase().startsWith("cancel")) {
+            validarDisponibilidadFinca(
+                    reserva.getFinca(),
+                    reserva.getFechaEntrada(),
+                    reserva.getFechaSalida(),
+                    reserva.getId()
+            );
+        }
+
+        reserva.setEstado(estadoLimpio);
         return reservaRepository.save(reserva);
     }
 

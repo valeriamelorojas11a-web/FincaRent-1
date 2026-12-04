@@ -10,7 +10,7 @@
 </head>
 <body class="bg-light">
 
-  <nav class="navbar navbar-expand-lg bg-white border-bottom px-4">
+    <nav class="navbar navbar-expand-lg bg-white border-bottom px-4">
         <a class="navbar-brand fw-bold text-success" href="#"><i class="bi bi-house-check-fill me-2"></i>FincaRent | Propietario</a>
         <div class="ms-auto d-flex align-items-center gap-2">
             <a href="/index.html" target="_blank" class="btn btn-outline-success btn-sm">
@@ -24,7 +24,7 @@
                 <i class="bi bi-box-arrow-right"></i> Salir
             </button>
         </div>
-    </nav>      
+    </nav>
 
     <div class="container py-4">
         <div class="row g-3 mb-4">
@@ -39,7 +39,7 @@
             <div class="col-md-6">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body">
-                        <h6 class="text-muted mb-1">Ventas Acumuladas</h6>
+                        <h6 class="text-muted mb-1">Ventas Acumuladas (sin canceladas)</h6>
                         <h3 id="propTotalVentas" class="fw-bold text-success mb-0">$0</h3>
                     </div>
                 </div>
@@ -47,7 +47,7 @@
         </div>
 
         <div class="row g-4">
-            <!-- Agregar Servicio Extra -->
+            <!-- Agregar y Listar Servicios Extras -->
             <div class="col-lg-4">
                 <div class="card border-0 shadow-sm">
                     <div class="card-header bg-white fw-bold">Nuevo Servicio Extra</div>
@@ -55,7 +55,7 @@
                         <form id="formServicioExtra">
                             <input type="text" id="extraNombre" class="form-control mb-2" placeholder="Nombre (ej. Cabalgata)" required>
                             <input type="text" id="extraDesc" class="form-control mb-2" placeholder="Descripción breve">
-                            <input type="number" id="extraPrecio" class="form-control mb-3" placeholder="Precio (COP)" min="0" required>
+                            <input type="number" id="extraPrecio" class="form-control mb-3" placeholder="Precio (COP)" min="1" required>
                             <button type="submit" class="btn btn-success w-100">Guardar Servicio</button>
                         </form>
                         <p id="msgExtra" class="small mt-2 mb-0 text-center"></p>
@@ -73,7 +73,17 @@
             <!-- Tabla de Ventas y Reservas -->
             <div class="col-lg-8">
                 <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-white fw-bold">Detalle de Reservas y Ventas</div>
+                    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="fw-bold">Detalle de Reservas y Ventas</span>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-success btn-sm" onclick="exportarExcel()">
+                                <i class="bi bi-file-earmark-excel me-1"></i> Excel
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm" onclick="exportarPDF()">
+                                <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+                            </button>
+                        </div>
+                    </div>
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
@@ -83,18 +93,51 @@
                                     <th>Fechas</th>
                                     <th>Estado</th>
                                     <th>Total</th>
+                                    <th class="text-end">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="tablaVentasProp">
-                                <tr><td colspan="5" class="text-center text-muted py-3">Cargando...</td></tr>
+                                <tr><td colspan="6" class="text-center text-muted py-3">Cargando...</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
+                <p id="msgReservaProp" class="small mt-2 mb-0"></p>
             </div>
         </div>
     </div>
 
+    <!-- Modal Editar Servicio Extra -->
+    <div class="modal fade" id="modalEditarExtra" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="formEditarExtra">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Editar Servicio Extra</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="editExtraId">
+                        <label class="form-label small">Nombre</label>
+                        <input type="text" id="editExtraNombre" class="form-control mb-2" required>
+                        <label class="form-label small">Descripción</label>
+                        <input type="text" id="editExtraDesc" class="form-control mb-2">
+                        <label class="form-label small">Precio (COP)</label>
+                        <input type="number" id="editExtraPrecio" class="form-control" min="1" required>
+                        <p id="msgEditExtra" class="small mt-2 mb-0 text-danger"></p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-success btn-sm">Guardar cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
     <script>
         (function verificarAcceso() {
             const rol = localStorage.getItem("fincarent_rol");
@@ -107,11 +150,14 @@
 
         document.getElementById("navUsuario").textContent = localStorage.getItem("fincarent_usuario") || "Propietario";
 
+        let reservasCache = [];
+        let extrasCache = [];
+        let modalEditarExtraInstancia = null;
+
         function cerrarSesion() {
             localStorage.clear();
             window.location.href = "/login.html";
         }
-        
 
         function aplicarTemaGuardado() {
             const activo = localStorage.getItem("fincarent_dark") === "true";
@@ -132,6 +178,13 @@
 
         aplicarTemaGuardado();
 
+        function badgeEstado(estado) {
+            const est = (estado || "PENDIENTE").toLowerCase();
+            if (est.startsWith("cancel")) return `<span class="badge bg-danger">${estado}</span>`;
+            if (est.startsWith("confirm")) return `<span class="badge bg-success">${estado}</span>`;
+            return `<span class="badge bg-info text-dark">${estado || "PENDIENTE"}</span>`;
+        }
+
         async function cargarDatosPropietario() {
             try {
                 const [respRes, respExtras] = await Promise.all([
@@ -140,33 +193,90 @@
                 ]);
 
                 if (respRes.ok) {
-                    const reservas = await respRes.json();
-                    document.getElementById("propTotalReservas").textContent = reservas.length;
-                    const ventas = reservas.reduce((acc, r) => acc + (Number(r.precio) || 0), 0);
-                    document.getElementById("propTotalVentas").textContent = "$" + ventas.toLocaleString("es-CO");
+                    reservasCache = await respRes.json();
+                    document.getElementById("propTotalReservas").textContent = reservasCache.length;
 
-                    document.getElementById("tablaVentasProp").innerHTML = reservas.map(r => `
-                        <tr>
-                            <td class="fw-semibold">${r.finca || "-"}</td>
-                            <td>${r.nombre || r.correo || "-"}</td>
-                            <td class="small">${r.fechaEntrada || ""} al ${r.fechaSalida || ""}</td>
-                            <td><span class="badge bg-info text-dark">${r.estado || "PENDIENTE"}</span></td>
-                            <td class="fw-bold text-success">$${(Number(r.precio) || 0).toLocaleString("es-CO")}</td>
-                        </tr>
-                    `).join("") || '<tr><td colspan="5" class="text-center py-3">Aún no hay reservas</td></tr>';
+                    const ventasActivas = reservasCache
+                        .filter(r => !(r.estado || "").toLowerCase().startsWith("cancel"))
+                        .reduce((acc, r) => acc + (Number(r.precio) || 0), 0);
+
+                    document.getElementById("propTotalVentas").textContent = "$" + ventasActivas.toLocaleString("es-CO");
+
+                    document.getElementById("tablaVentasProp").innerHTML = reservasCache.map(r => {
+                        const esCancelada = (r.estado || "").toLowerCase().startsWith("cancel");
+                        const esConfirmada = (r.estado || "").toLowerCase().startsWith("confirm");
+                        return `
+                            <tr>
+                                <td class="fw-semibold">${r.finca || "-"}</td>
+                                <td>${r.nombre || r.correo || "-"}</td>
+                                <td class="small">${r.fechaEntrada || ""} al ${r.fechaSalida || ""}</td>
+                                <td>${badgeEstado(r.estado)}</td>
+                                <td class="fw-bold text-success">$${(Number(r.precio) || 0).toLocaleString("es-CO")}</td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-success" title="Confirmar"
+                                            ${esConfirmada ? "disabled" : ""}
+                                            onclick="cambiarEstadoReserva(${r.id}, 'Confirmada')">
+                                            <i class="bi bi-check-lg"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger" title="Cancelar"
+                                            ${esCancelada ? "disabled" : ""}
+                                            onclick="cambiarEstadoReserva(${r.id}, 'Cancelada')">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }).join("") || '<tr><td colspan="6" class="text-center py-3">Aún no hay reservas</td></tr>';
                 }
 
                 if (respExtras.ok) {
-                    const extras = await respExtras.json();
-                    document.getElementById("listaExtras").innerHTML = extras.map(ex => `
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <span>${ex.nombre}</span>
-                            <span class="badge bg-success-subtle text-success">$${(Number(ex.precio) || 0).toLocaleString("es-CO")}</span>
+                    extrasCache = await respExtras.json();
+                    document.getElementById("listaExtras").innerHTML = extrasCache.map(ex => `
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                            <div>
+                                <div class="fw-semibold">${ex.nombre}</div>
+                                ${ex.descripcion ? `<div class="small text-muted">${ex.descripcion}</div>` : ""}
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-success-subtle text-success">$${(Number(ex.precio) || 0).toLocaleString("es-CO")}</span>
+                                <button type="button" class="btn btn-outline-primary btn-sm" title="Editar" onclick="abrirModalEditarExtra(${ex.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" title="Eliminar" onclick="eliminarServicioExtra(${ex.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
                         </li>
                     `).join("") || '<li class="list-group-item text-muted small">Sin servicios extras</li>';
                 }
             } catch (e) {
                 console.error("Error cargando datos propietario:", e);
+            }
+        }
+
+        async function cambiarEstadoReserva(id, nuevoEstado) {
+            const msg = document.getElementById("msgReservaProp");
+            msg.className = "small mt-2 mb-0 text-muted";
+            msg.textContent = "Actualizando estado...";
+            try {
+                const resp = await fetch(`/api/reservas/${id}/estado?estado=${encodeURIComponent(nuevoEstado)}`, {
+                    method: "PATCH",
+                    headers: { "X-Rol": "PROPIETARIO" }
+                });
+                if (!resp.ok) {
+                    const textoError = await resp.text();
+                    msg.className = "small mt-2 mb-0 text-danger";
+                    msg.textContent = textoError || "No se pudo actualizar el estado de la reserva.";
+                    return;
+                }
+                msg.className = "small mt-2 mb-0 text-success";
+                msg.textContent = `Reserva marcada como ${nuevoEstado}.`;
+                cargarDatosPropietario();
+            } catch (err) {
+                msg.className = "small mt-2 mb-0 text-danger";
+                msg.textContent = "Error de conexión al cambiar el estado.";
             }
         }
 
@@ -197,6 +307,128 @@
                 msg.textContent = "Error de conexión.";
             }
         });
+
+        function abrirModalEditarExtra(id) {
+            const extra = extrasCache.find(item => item.id === id);
+            if (!extra) return;
+            document.getElementById("editExtraId").value = extra.id;
+            document.getElementById("editExtraNombre").value = extra.nombre || "";
+            document.getElementById("editExtraDesc").value = extra.descripcion || "";
+            document.getElementById("editExtraPrecio").value = extra.precio || "";
+            document.getElementById("msgEditExtra").textContent = "";
+
+            if (!modalEditarExtraInstancia) {
+                modalEditarExtraInstancia = new bootstrap.Modal(document.getElementById("modalEditarExtra"));
+            }
+            modalEditarExtraInstancia.show();
+        }
+
+        document.getElementById("formEditarExtra").addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const id = document.getElementById("editExtraId").value;
+            const msgEdit = document.getElementById("msgEditExtra");
+            try {
+                const resp = await fetch(`/api/servicios-extras/${id}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json", "X-Rol": "PROPIETARIO" },
+                    body: JSON.stringify({
+                        nombre: document.getElementById("editExtraNombre").value.trim(),
+                        descripcion: document.getElementById("editExtraDesc").value.trim(),
+                        precio: Number(document.getElementById("editExtraPrecio").value)
+                    })
+                });
+                if (!resp.ok) {
+                    msgEdit.textContent = "No se pudo actualizar el servicio extra.";
+                    return;
+                }
+                modalEditarExtraInstancia.hide();
+                cargarDatosPropietario();
+            } catch (err) {
+                msgEdit.textContent = "Error de conexión al editar.";
+            }
+        });
+
+        async function eliminarServicioExtra(id) {
+            if (!confirm("¿Seguro que deseas eliminar este servicio extra?")) return;
+            try {
+                const resp = await fetch(`/api/servicios-extras/${id}`, {
+                    method: "DELETE",
+                    headers: { "X-Rol": "PROPIETARIO" }
+                });
+                if (resp.ok) {
+                    cargarDatosPropietario();
+                } else {
+                    alert("No se pudo eliminar el servicio extra.");
+                }
+            } catch (err) {
+                alert("Error de conexión al eliminar.");
+            }
+        }
+
+        function exportarExcel() {
+            if (!reservasCache.length) {
+                alert("No hay reservas para exportar.");
+                return;
+            }
+            const encabezados = ["ID", "Finca", "Cliente", "Correo", "Fecha Entrada", "Fecha Salida", "Estado", "Precio"];
+            const filas = reservasCache.map(r => [
+                r.id ?? "",
+                `"${(r.finca || "").replace(/"/g, '""')}"`,
+                `"${(r.nombre || "").replace(/"/g, '""')}"`,
+                `"${(r.correo || "").replace(/"/g, '""')}"`,
+                r.fechaEntrada || "",
+                r.fechaSalida || "",
+                r.estado || "",
+                Number(r.precio) || 0
+            ]);
+
+            const contenidoCSV = "\uFEFF" + [encabezados.join(";"), ...filas.map(f => f.join(";"))].join("\n");
+            const blob = new Blob([contenidoCSV], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const enlace = document.createElement("a");
+            enlace.href = url;
+            enlace.download = `reporte-reservas-fincarent-${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(enlace);
+            enlace.click();
+            document.body.removeChild(enlace);
+            URL.revokeObjectURL(url);
+        }
+
+        function exportarPDF() {
+            if (!reservasCache.length) {
+                alert("No hay reservas para exportar.");
+                return;
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            doc.setFontSize(14);
+            doc.text("FincaRent - Reporte de Reservas y Ventas", 14, 15);
+            doc.setFontSize(10);
+            doc.text(`Generado: ${new Date().toLocaleString("es-CO")}`, 14, 22);
+
+            const totalActivo = reservasCache
+                .filter(r => !(r.estado || "").toLowerCase().startsWith("cancel"))
+                .reduce((acc, r) => acc + (Number(r.precio) || 0), 0);
+
+            doc.text(`Total reservas: ${reservasCache.length} | Ventas acumuladas: $${totalActivo.toLocaleString("es-CO")}`, 14, 28);
+
+            const cuerpo = reservasCache.map(r => [
+                r.finca || "-",
+                r.nombre || r.correo || "-",
+                `${r.fechaEntrada || ""} al ${r.fechaSalida || ""}`,
+                r.estado || "PENDIENTE",
+                `$${(Number(r.precio) || 0).toLocaleString("es-CO")}`
+            ]);
+
+            doc.autoTable({
+                startY: 34,
+                head: [["Finca", "Cliente", "Fechas", "Estado", "Total"]],
+                body: cuerpo
+            });
+
+            doc.save(`reporte-reservas-fincarent-${new Date().toISOString().slice(0, 10)}.pdf`);
+        }
 
         cargarDatosPropietario();
     </script>
